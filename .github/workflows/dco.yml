@@ -11,6 +11,8 @@ permissions:
 jobs:
   dco-check:
     name: DCO sign-off check
+    # Dependabot can't sign off its commits; its PRs are exempt.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Check commits for Signed-off-by
