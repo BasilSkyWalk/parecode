@@ -11,11 +11,21 @@ Tool I/O schema breaks bump the major version and require an entry under
 ## [Unreleased]
 
 ### Added
+### Changed
+### Deprecated
+### Removed
+### Fixed
+### Security
+
+## [0.10.0] — 2026-12-15
+
+Cross-file renames, hooks that work with current Claude Code, and patched dependencies. No tool I/O schema break: `ParecodeRename` is a new tool and the existing tools are unchanged.
+
+### Added
 - `ParecodeRename`: rename a symbol across files with a preview first (`apply: true` + the preview's `planHash` writes it; all files or none, with rollback on a failed write; a stale plan writes nothing). TS/JS goes through the project's own TypeScript language service, so only real references change and the preview lists type errors the rename would introduce. Python, Go, Rust, Java/Kotlin/Scala, C/C++, C#, Swift, Dart, Ruby, PHP and Lua get a dependency-free text-level rename that skips strings and comments. No new runtime dependency.
 ### Changed
 - The `PreToolUse` redirect hook now targets current Claude Code, where the `Grep` and `Glob` tools are absent by default on macOS, Linux and WSL and searches run as shell `grep`/`rg` through `Bash`. `parecode init` installs two entries (`Grep`, `Bash`) instead of three; re-running `init` (or `parecode update`) rewrites an older install and keeps any non-Parecode hooks. The `SessionStart` directive leads with shell `grep`/`rg` accordingly.
 - The `parecode-explore` agent runs on the `haiku` model alias (the current Haiku release) instead of the pinned `claude-haiku-4-5`, and can also call `ParecodeExpand` to follow up a `locate` sweep.
-### Deprecated
 ### Removed
 - The `Glob` redirect. `Glob` (and shell `find`) list files by name, which `ParecodeSearch` doesn't replace, so redirecting them only cost a wasted turn. The hook now passes `Glob` through even on installs that still route it there.
 ### Fixed
@@ -23,6 +33,8 @@ Tool I/O schema breaks bump the major version and require an entry under
 - The `#no-parecode` escape hatch named in the redirect message now works for the hook too: when the user's latest prompt contains `#no-parecode`, the hook lets `grep`/`rg`/`Grep` through for that turn (it reads the tail of the session transcript to check).
 - Multi-line `Bash` commands with `grep`/`rg` on a later line are now redirected like single-line ones.
 ### Security
+- Patched every `npm audit` advisory in the lockfile (2 critical, 10 high, 5 moderate) by updating the lockfile and two test-only dev dependencies (`vitest`, `@vitest/coverage-v8`) (#7).
+- Dependency checks now run through Dependabot security updates instead of the weekly `npm audit` workflow, which failed by design whenever an advisory existed and could no longer open its own fix PR on npm 10 (#8).
 - The `PreToolUse` hook no longer answers `permissionDecision: "allow"` for calls it doesn't redirect. On current Claude Code, `allow` skips the user's permission prompt, so every `Bash` command was being approved without asking. The hook now prints nothing for those calls and Claude Code's normal permission rules decide.
 
 ## [0.9.1] — 2026-06-15
