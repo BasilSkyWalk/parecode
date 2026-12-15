@@ -23,11 +23,13 @@ describe('statsCommand', () => {
     vi.spyOn(Date, 'now').mockReturnValue(new Date('2026-05-28T00:00:00Z').getTime());
 
     process.env.PARECODE_DATA_DIR = path.join(__dirname, '__fixtures__');
+    process.env.CLAUDE_CONFIG_DIR = path.join(__dirname, '__fixtures__', '__no_transcripts__');
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     delete process.env.PARECODE_DATA_DIR;
+    delete process.env.CLAUDE_CONFIG_DIR;
   });
 
   it('prints default 7d stats as text', async () => {

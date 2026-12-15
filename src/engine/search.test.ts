@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import * as fc from "fast-check";
-import { SearchEngine, planMerges, findRelatedSymbols, dedupWindows, SearchMatch, MatchOrReference } from "./search.js";
+import { SearchEngine, planMerges, findRelatedSymbols, dedupWindows, cumulativeReturnedTokens, SearchMatch, MatchOrReference } from "./search.js";
+import { ReturnedWindow } from "./sessionMemory.js";
 import { ToolHost } from "../adapters/base.js";
 import path from "node:path";
 
@@ -1086,5 +1087,23 @@ describe("SearchEngine", () => {
 
       await tmp.cleanup();
     });
+  });
+});
+
+describe("cumulativeReturnedTokens", () => {
+  const win = (startLine: number, endLine: number): ReturnedWindow => ({
+    file: "f",
+    startLine,
+    endLine,
+    returnedAt: 0,
+    fromCallId: "c",
+  });
+
+  it("is zero for no windows", () => {
+    expect(cumulativeReturnedTokens([])).toBe(0);
+  });
+
+  it("sums inclusive line counts at the per-line token rate", () => {
+    expect(cumulativeReturnedTokens([win(1, 10), win(20, 24)])).toBe((10 + 5) * 10);
   });
 });

@@ -3,6 +3,7 @@
 exports[`statsCommand > prints 7d stats as json 1`] = `
 "{
   "sessions": 2,
+  "sessionsWithSavings": 2,
   "toolCalls": 15,
   "callsBatched": 6,
   "estimatedTokensSavedLowerBound": 2000,
@@ -18,6 +19,7 @@ exports[`statsCommand > prints 30d stats as text 1`] = `
 "Parecode — last 30d
 ─────────────────────
 Sessions:                         3
+Sessions (with savings):          3
 Tool calls:                      35
 Calls batched (est):             16
 Windows deduped:                  0
@@ -34,6 +36,7 @@ exports[`statsCommand > prints default 7d stats as text 1`] = `
 "Parecode — last 7d
 ─────────────────────
 Sessions:                         2
+Sessions (with savings):          2
 Tool calls:                      15
 Calls batched (est):              6
 Windows deduped:                  0

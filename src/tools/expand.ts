@@ -7,7 +7,8 @@ export const ParecodeExpandToolSpec: ToolSpec = {
     "`omittedLineRanges` entry it returned. Use instead of a full-file Read (or Read with offset/limit) " +
     "when you already know roughly where the code lives and just need more lines around it. Give the known " +
     "(file, startLine, endLine) and optionally pad with contextBefore/contextAfter; out-of-range lines are " +
-    "clamped silently and the returned `lineRange` reflects the actual slice. Reports `estimatedTokens` in " +
+    "clamped silently and a reversed or fractional range is auto-corrected (see `corrected`), so a drifted " +
+    "range from an earlier result still resolves. The returned `lineRange` reflects the actual slice. Reports `estimatedTokens` in " +
     "the same form as ParecodeSearch so you can budget before consuming. Read-only — to change code use ParecodeEdit.",
   inputSchema: {
     type: "object",

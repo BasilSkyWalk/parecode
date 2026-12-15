@@ -93,15 +93,33 @@ describe("ExpandEngine", () => {
     expect(r.detail).toBe("empty_range");
   });
 
-  it("throws on endLine < startLine (invariant)", async () => {
-    const host = makeHost();
+  it("self-corrects a reversed range by swapping instead of throwing", async () => {
+    const host = makeHost({ readFile: vi.fn().mockResolvedValue("a\nb\nc\nd\ne\n") });
     const engine = new ExpandEngine(host);
-    await expect(engine.expand({ file: "f", startLine: 5, endLine: 2 })).rejects.toThrow();
+
+    const r = await engine.expand({ file: "f", startLine: 5, endLine: 2 });
+    expect(r.status).toBe("success");
+    expect(r.lineRange).toEqual([2, 5]);
+    expect(r.content).toBe("b\nc\nd\ne\n");
+    expect(r.corrected).toContain("swapped_range");
   });
 
-  it("throws on non-integer line numbers (invariant)", async () => {
+  it("self-corrects fractional line numbers by rounding", async () => {
+    const host = makeHost({ readFile: vi.fn().mockResolvedValue("a\nb\nc\nd\ne\n") });
+    const engine = new ExpandEngine(host);
+
+    const r = await engine.expand({ file: "f", startLine: 1.5, endLine: 3.4 });
+    expect(r.status).toBe("success");
+    expect(r.lineRange).toEqual([2, 3]);
+    expect(r.corrected).toContain("rounded_line_numbers");
+  });
+
+  it("returns invalid_line_numbers for non-finite line numbers", async () => {
     const host = makeHost();
     const engine = new ExpandEngine(host);
-    await expect(engine.expand({ file: "f", startLine: 1.5, endLine: 2 })).rejects.toThrow();
+
+    const r = await engine.expand({ file: "f", startLine: NaN, endLine: 2 });
+    expect(r.status).toBe("error");
+    expect(r.detail).toBe("invalid_line_numbers");
   });
 });

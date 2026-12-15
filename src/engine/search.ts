@@ -46,6 +46,16 @@ const OMITTED_RANGES_INLINE_CAP = 8;
 const INLINE_THRESHOLD = 2048;
 const SPILL_TOKEN_THRESHOLD = 20000;
 const SPILL_SUMMARY_SIZE = 10;
+const RETURNED_LINE_TOKENS = 10;
+const SESSION_RETURNED_TOKEN_BUDGET = 60000;
+
+export function cumulativeReturnedTokens(windows: ReturnedWindow[]): number {
+  let lines = 0;
+  for (const w of windows) {
+    lines += Math.max(0, w.endLine - w.startLine + 1);
+  }
+  return lines * RETURNED_LINE_TOKENS;
+}
 
 export interface SummaryEntry {
   file: string;
@@ -61,7 +71,7 @@ export interface SearchResult {
   estimatedTokens?: number;
   summary?: SummaryEntry[];
   warnings?: Array<{
-    kind: "pattern_directory_collision" | "pattern_too_short" | "prior_overflow_recurrence";
+    kind: "pattern_directory_collision" | "pattern_too_short" | "prior_overflow_recurrence" | "session_budget_exceeded";
     pattern: string;
     detail: string;
   }>;
@@ -317,6 +327,21 @@ export class SearchEngine {
       }
     }
 
+    const combinedWarnings: NonNullable<SearchResult["warnings"]> = warnings ? [...warnings] : [];
+    if (updatedMemory && !locateMode) {
+      const cumulative = cumulativeReturnedTokens(updatedMemory.returnedWindows);
+      if (cumulative > SESSION_RETURNED_TOKEN_BUDGET) {
+        combinedWarnings.push({
+          kind: "session_budget_exceeded",
+          pattern: patterns.join("|"),
+          detail:
+            `This session has returned ~${cumulative} tokens of search windows so far ` +
+            `(over the ${SESSION_RETURNED_TOKEN_BUDGET} budget). Narrow patterns/paths, or expand a known ` +
+            `line range with ParecodeExpand, rather than re-running broad searches.`,
+        });
+      }
+    }
+
     const summary = !locateMode && matchesWithTokens.length > 10 ? topSummary(matchesWithTokens as Array<SearchMatch & { estimatedTokens: number }>, SPILL_SUMMARY_SIZE) : undefined;
 
     let spillReminder;
@@ -339,7 +364,7 @@ export class SearchEngine {
       ...(errors.length > 0 ? { errors } : {}),
       estimatedTokens: estimatedTokensTotal,
       ...(summary ? { summary } : {}),
-      ...(warnings ? { warnings } : {}),
+      ...(combinedWarnings.length > 0 ? { warnings: combinedWarnings } : {}),
       ...(spillReminder ? { spillReminder } : {}),
     };
   }

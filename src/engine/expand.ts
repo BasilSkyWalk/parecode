@@ -18,30 +18,44 @@ export interface ExpandResult {
   lineRange?: [number, number];
   estimatedTokens?: number;
   detail?: string;
+  corrected?: string[];
+}
+
+function coerceInt(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
+  return Math.round(value);
 }
 
 export class ExpandEngine {
   constructor(private host: ToolHost) {}
 
   public async expand(args: ExpandArgs): Promise<ExpandResult> {
-    if (
-      !Number.isInteger(args.startLine) ||
-      !Number.isInteger(args.endLine) ||
-      (args.contextBefore !== undefined && !Number.isInteger(args.contextBefore)) ||
-      (args.contextAfter !== undefined && !Number.isInteger(args.contextAfter))
-    ) {
-      throw new Error("startLine, endLine, contextBefore, contextAfter must be integers");
+    const corrected: string[] = [];
+
+    let startLine = coerceInt(args.startLine);
+    let endLine = coerceInt(args.endLine);
+    if (startLine === undefined || endLine === undefined) {
+      return { status: "error", file: args.file, detail: "invalid_line_numbers" };
     }
-    if (args.startLine < 1) {
-      throw new Error("startLine must be >= 1");
+    if (!Number.isInteger(args.startLine) || !Number.isInteger(args.endLine)) {
+      corrected.push("rounded_line_numbers");
     }
-    if (args.endLine < args.startLine) {
-      throw new Error("endLine must be >= startLine");
+
+    let before = coerceInt(args.contextBefore ?? 0) ?? 0;
+    let after = coerceInt(args.contextAfter ?? 0) ?? 0;
+    if (before < 0) before = 0;
+    if (after < 0) after = 0;
+
+    if (startLine < 1) {
+      startLine = 1;
+      corrected.push("clamped_start");
     }
-    const before = args.contextBefore ?? 0;
-    const after = args.contextAfter ?? 0;
-    if (before < 0 || after < 0) {
-      throw new Error("contextBefore and contextAfter must be >= 0");
+    if (endLine < startLine) {
+      const lo = Math.max(1, Math.min(startLine, endLine));
+      const hi = Math.max(startLine, endLine);
+      startLine = lo;
+      endLine = hi;
+      corrected.push("swapped_range");
     }
 
     let raw: string;
@@ -68,8 +82,8 @@ export class ExpandEngine {
       return { status: "error", file: args.file, detail: "empty_range" };
     }
 
-    const startClamped = Math.max(1, Math.min(args.startLine - before, fileLineCount));
-    const endClamped = Math.max(1, Math.min(args.endLine + after, fileLineCount));
+    const startClamped = Math.max(1, Math.min(startLine - before, fileLineCount));
+    const endClamped = Math.max(1, Math.min(endLine + after, fileLineCount));
 
     if (startClamped > endClamped) {
       return { status: "error", file: args.file, detail: "empty_range" };
@@ -104,6 +118,7 @@ export class ExpandEngine {
       content: slice,
       lineRange: [startClamped, endClamped],
       estimatedTokens,
+      ...(corrected.length > 0 ? { corrected } : {}),
     };
   }
 }
