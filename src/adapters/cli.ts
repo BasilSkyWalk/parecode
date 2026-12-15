@@ -3,6 +3,7 @@ import * as path from "node:path";
 import envPaths from "env-paths";
 import { ToolHost, ToolSpec, ToolHandler, SubagentResult } from "./base.js";
 import { resolveCommand, spawnCommand } from "../infra/spawn.js";
+import { ProjectScope, SPILL_FILE_PREFIX, atomicWrite } from "../infra/projectScope.js";
 
 const processStartupId = `${process.pid}-${process.hrtime.bigint().toString()}`;
 
@@ -10,38 +11,40 @@ export class CliAdapter implements ToolHost {
   private tools: Map<string, { spec: ToolSpec; handler: ToolHandler }> = new Map();
   private realpathCache = new Map<string, string>();
   private dirListCache = new Map<string, string[]>();
+  private scope: ProjectScope;
+
+  constructor(opts: { projectRoot?: string } = {}) {
+    this.scope = new ProjectScope(opts.projectRoot ?? process.cwd(), () => this.sessionDataPath());
+  }
 
   public registerTool(spec: ToolSpec, handler: ToolHandler): void {
     this.tools.set(spec.name, { spec, handler });
   }
 
+  public projectRoot(): string {
+    return this.scope.root;
+  }
+
+  public async resolveProjectPath(p: string): Promise<string> {
+    return this.scope.resolve(p);
+  }
+
   public async readFile(filepath: string): Promise<string> {
-    return await fs.readFile(filepath, "utf-8");
+    return await fs.readFile(await this.scope.resolve(filepath), "utf-8");
   }
 
   public async writeFile(filepath: string, content: string): Promise<void> {
-    const crypto = await import("node:crypto");
-    const tmpPath = `${filepath}.${process.pid}-${crypto.randomUUID()}.parecodetmp`;
-    let fh;
-    try {
-      fh = await fs.open(tmpPath, "w");
-      await fh.writeFile(content, "utf-8");
-      await fh.sync();
-    } finally {
-      if (fh) {
-        await fh.close();
-      }
-    }
-    await fs.rename(tmpPath, filepath);
+    await atomicWrite(await this.scope.resolve(filepath), content);
+  }
 
-    const dir = path.dirname(filepath);
-    fs.readdir(dir).then((files) => {
-      for (const f of files) {
-        if (f.endsWith(".parecodetmp") && !f.includes(`.${process.pid}-`)) {
-          fs.unlink(path.join(dir, f)).catch(() => {});
-        }
-      }
-    }).catch(() => {});
+  public async readDataFile(p: string): Promise<string> {
+    return await fs.readFile(this.scope.resolveData(p), "utf-8");
+  }
+
+  public async writeDataFile(p: string, content: string): Promise<void> {
+    const abs = this.scope.resolveData(p);
+    await atomicWrite(abs, content);
+    if (path.basename(abs).startsWith(SPILL_FILE_PREFIX)) this.scope.allowOwnFile(abs);
   }
 
   public log(level: "info" | "warn" | "error", msg: string, meta?: object): void {
@@ -80,6 +83,7 @@ export class CliAdapter implements ToolHost {
   }
 
   public async listDirs(p: string, depth: number): Promise<string[]> {
+    await this.scope.resolve(p);
     const cacheKey = `${p}:${depth}`;
     if (this.dirListCache.has(cacheKey)) {
       return this.dirListCache.get(cacheKey)!;
@@ -106,7 +110,7 @@ export class CliAdapter implements ToolHost {
   }
 
   public async statFile(filepath: string): Promise<{ mtimeMs: number; size: number }> {
-    const stats = await fs.stat(filepath);
+    const stats = await fs.stat(await this.scope.resolve(filepath));
     return {
       mtimeMs: stats.mtimeMs,
       size: stats.size,

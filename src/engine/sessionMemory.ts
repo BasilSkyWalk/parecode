@@ -36,6 +36,17 @@ export interface SessionMemoryIo {
   writeFile(path: string, content: string): Promise<void>;
 }
 
+/** Session memory lives in parecode's data folder, so it goes through the host's data-file methods. */
+export function dataIo(host: {
+  readDataFile(path: string): Promise<string>;
+  writeDataFile(path: string, content: string): Promise<void>;
+}): SessionMemoryIo {
+  return {
+    readFile: (p) => host.readDataFile(p),
+    writeFile: (p, c) => host.writeDataFile(p, c),
+  };
+}
+
 export const MAX_RETURNED_WINDOWS = 1024;
 export const MAX_SPILLS = 64;
 

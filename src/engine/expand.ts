@@ -1,6 +1,7 @@
 import { ToolHost } from "../adapters/base.js";
 import { estimateTokens } from "../stats/estimator.js";
-import { load, persist, markSpillConsumed } from "./sessionMemory.js";
+import { load, persist, markSpillConsumed, dataIo } from "./sessionMemory.js";
+import { isOutsideProjectError } from "../infra/projectScope.js";
 
 export interface ExpandArgs {
   file: string;
@@ -49,6 +50,10 @@ export class ExpandEngine {
       raw = await this.host.readFile(args.file);
       nativeSize = Buffer.byteLength(raw, "utf8");
     } catch (e) {
+      if (isOutsideProjectError(e)) {
+        this.host.log("warn", "expand refused a path outside the project", { file: args.file });
+        return { status: "error", file: args.file, detail: "outside_project" };
+      }
       const code = (e as NodeJS.ErrnoException).code;
       const detail = code === "ENOENT" ? "file_not_found" : "read_failed";
       this.host.log("warn", "expand read failed", { file: args.file, code });
@@ -84,9 +89,10 @@ export class ExpandEngine {
     try {
       const sessionId = this.host.sessionId();
       const dir = this.host.sessionDataPath();
-      const memory = await load(this.host, dir, sessionId);
+      const io = dataIo(this.host);
+      const memory = await load(io, dir, sessionId);
       if (memory.spills.some((s) => s.path === args.file && !s.consumed)) {
-        await persist(this.host, dir, markSpillConsumed(memory, args.file));
+        await persist(io, dir, markSpillConsumed(memory, args.file));
       }
     } catch (e) {
       this.host.log("warn", "failed to mark spill consumed in expand", { error: String(e) });

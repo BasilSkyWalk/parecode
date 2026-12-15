@@ -19,7 +19,7 @@ Tool I/O schema breaks bump the major version and require an entry under
 
 ## [0.10.0] — 2026-12-15
 
-Cross-file renames, hooks that work with current Claude Code, and patched dependencies. No tool I/O schema break: `ParecodeRename` is a new tool and the existing tools are unchanged.
+Cross-file renames, hooks that work with current Claude Code, patched dependencies, and file access limited to the project folder. No tool I/O schema break: `ParecodeRename` is a new tool and the existing tools keep their inputs and outputs.
 
 ### Added
 - `ParecodeRename`: rename a symbol across files with a preview first (`apply: true` + the preview's `planHash` writes it; all files or none, with rollback on a failed write; a stale plan writes nothing). TS/JS goes through the project's own TypeScript language service, so only real references change and the preview lists type errors the rename would introduce. Python, Go, Rust, Java/Kotlin/Scala, C/C++, C#, Swift, Dart, Ruby, PHP and Lua get a dependency-free text-level rename that skips strings and comments. No new runtime dependency.
@@ -36,6 +36,8 @@ Cross-file renames, hooks that work with current Claude Code, and patched depend
 - Patched every `npm audit` advisory in the lockfile (2 critical, 10 high, 5 moderate) by updating the lockfile and two test-only dev dependencies (`vitest`, `@vitest/coverage-v8`) (#7).
 - Dependency checks now run through Dependabot security updates instead of the weekly `npm audit` workflow, which failed by design whenever an advisory existed and could no longer open its own fix PR on npm 10 (#8).
 - The `PreToolUse` hook no longer answers `permissionDecision: "allow"` for calls it doesn't redirect. On current Claude Code, `allow` skips the user's permission prompt, so every `Bash` command was being approved without asking. The hook now prints nothing for those calls and Claude Code's normal permission rules decide.
+- Restrict file access to the project root. `ParecodeExpand`, `ParecodeSearch`, `ParecodeEdit` and `ParecodeRename` only read, write and search inside the folder the server runs in (or `parecode serve --root <dir>`); paths outside it, including through symlinks, return an error. Search patterns and paths are always passed to ripgrep as patterns and paths, never as options.
+
 
 ## [0.9.1] — 2026-06-15
 

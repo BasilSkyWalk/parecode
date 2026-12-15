@@ -28,6 +28,10 @@ const toRgJson = (events: RgEvent[]): string =>
 const makeHost = (overrides: Partial<ToolHost> = {}): ToolHost => ({
   sessionId: vi.fn().mockReturnValue("test-session"),
   sessionDataPath: vi.fn().mockReturnValue("/tmp"),
+  projectRoot: vi.fn().mockReturnValue("/project"),
+  resolveProjectPath: vi.fn(async (p: string) => p),
+  readDataFile: vi.fn(),
+  writeDataFile: vi.fn(),
   registerTool: vi.fn(),
   dispatchSubagent: vi.fn(),
   readFile: vi.fn(),
@@ -87,7 +91,8 @@ describe("SearchEngine", () => {
 
     expect(exec).toHaveBeenCalledWith(
       "/usr/bin/rg",
-      ["--json", "-C", "2", "foo", "."],
+      ["--json", "-C", "2", "-e", "foo", "--", "."],
+      "/project",
     );
   });
 
@@ -104,7 +109,8 @@ describe("SearchEngine", () => {
 
     expect(exec).toHaveBeenCalledWith(
       "/usr/bin/rg",
-      ["--json", "-C", "5", "needle", "src", "lib"],
+      ["--json", "-C", "5", "-e", "needle", "--", "src", "lib"],
+      "/project",
     );
   });
 
@@ -348,9 +354,9 @@ describe("SearchEngine", () => {
       await engine.search({ pattern: ["foo", "bar", "baz"] });
 
       expect(exec).toHaveBeenCalledTimes(3);
-      expect(exec).toHaveBeenCalledWith("/usr/bin/rg", ["--json", "-C", "2", "foo", "."]);
-      expect(exec).toHaveBeenCalledWith("/usr/bin/rg", ["--json", "-C", "2", "bar", "."]);
-      expect(exec).toHaveBeenCalledWith("/usr/bin/rg", ["--json", "-C", "2", "baz", "."]);
+      expect(exec).toHaveBeenCalledWith("/usr/bin/rg", ["--json", "-C", "2", "-e", "foo", "--", "."], "/project");
+      expect(exec).toHaveBeenCalledWith("/usr/bin/rg", ["--json", "-C", "2", "-e", "bar", "--", "."], "/project");
+      expect(exec).toHaveBeenCalledWith("/usr/bin/rg", ["--json", "-C", "2", "-e", "baz", "--", "."], "/project");
     });
 
     it("single-pattern call still tags each match with patterns: [theirPattern]", async () => {
@@ -882,7 +888,7 @@ describe("SearchEngine", () => {
       const log = vi.fn();
       const host = makeHost({
         exec: vi.fn().mockResolvedValue({ stdout: manyFiles(80, 1500), stderr: "", code: 0 }),
-        writeFile,
+        writeDataFile: writeFile,
         log,
       });
       const engine = new SearchEngine(host);
@@ -920,7 +926,7 @@ describe("SearchEngine", () => {
       }
       const host = makeHost({
         exec: vi.fn().mockResolvedValue({ stdout: toRgJson(events), stderr: "", code: 0 }),
-        writeFile: vi.fn().mockResolvedValue(undefined),
+        writeDataFile: vi.fn().mockResolvedValue(undefined),
       });
       const engine = new SearchEngine(host);
 
@@ -935,7 +941,7 @@ describe("SearchEngine", () => {
       const writeFile = vi.fn().mockResolvedValue(undefined);
       const host = makeHost({
         exec: vi.fn().mockResolvedValue({ stdout: manyFiles(3, 200), stderr: "", code: 0 }),
-        writeFile,
+        writeDataFile: writeFile,
       });
       const engine = new SearchEngine(host);
 
@@ -970,6 +976,8 @@ describe("SearchEngine", () => {
 
       const host = makeHost({
         sessionDataPath: vi.fn().mockReturnValue(tmp.path),
+        readDataFile: async (p) => fs.readFile(p, "utf-8"),
+        writeDataFile: async (p, c) => fs.writeFile(p, c, "utf-8"),
         exec,
         readFile: async (p) => fs.readFile(p, "utf-8"),
         writeFile: async (p, c) => fs.writeFile(p, c, "utf-8"),
@@ -1060,6 +1068,8 @@ describe("SearchEngine", () => {
 
       const host = makeHost({
         sessionDataPath: vi.fn().mockReturnValue(tmp.path),
+        readDataFile: async (p) => fs.readFile(p, "utf-8"),
+        writeDataFile: async (p, c) => fs.writeFile(p, c, "utf-8"),
         exec: vi.fn().mockResolvedValue({ stdout, stderr: "", code: 0 }),
         readFile: async (p) => fs.readFile(p, "utf-8"),
         writeFile: async (p, c) => fs.writeFile(p, c, "utf-8"),

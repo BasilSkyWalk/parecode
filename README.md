@@ -49,6 +49,14 @@ The bundled `parecode-explore` Claude Code plugin adds a read-only subagent (run
 
 Then in any session, the `ParecodeSearch`, `ParecodeExpand`, and `ParecodeEdit` tools become available. Run `parecode doctor` to confirm registration, hook status, and `.codegraph/` pairing if present.
 
+### Project folder
+
+Every tool works inside one project folder: the directory your MCP client starts the server in (for Claude Code, the folder you run `claude` from). Paths outside it are refused, whether they're absolute, use `..`, or go through a symlink that leads out. To pin the folder explicitly, pass `--root`:
+
+```sh
+parecode serve --root /path/to/project
+```
+
 ---
 
 ## What it does

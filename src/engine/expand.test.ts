@@ -5,6 +5,10 @@ import { ToolHost } from "../adapters/base.js";
 const makeHost = (overrides: Partial<ToolHost> = {}): ToolHost => ({
   sessionId: vi.fn().mockReturnValue("test-session"),
   sessionDataPath: vi.fn().mockReturnValue("/tmp"),
+  projectRoot: vi.fn().mockReturnValue("/project"),
+  resolveProjectPath: vi.fn(async (p: string) => p),
+  readDataFile: vi.fn(),
+  writeDataFile: vi.fn(),
   registerTool: vi.fn(),
   dispatchSubagent: vi.fn(),
   readFile: vi.fn(),
