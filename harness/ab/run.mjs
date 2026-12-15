@@ -83,8 +83,10 @@ async function writeArmConfig(arm, workDir) {
   await fs.mkdir(cfgDir, { recursive: true });
   const mcpPath = path.join(cfgDir, "mcp.json");
   const settingsPath = path.join(cfgDir, "settings.json");
-  const node = JSON.stringify(process.execPath);
-  const cli = JSON.stringify(DIST_CLI);
+  // Forward slashes and plain double quotes work in bash, Git Bash and cmd alike.
+  const q = (p) => `"${p.replace(/\\/g, "/")}"`;
+  const node = q(process.execPath);
+  const cli = q(DIST_CLI);
   if (arm === "on") {
     await fs.writeFile(mcpPath, JSON.stringify({
       mcpServers: { parecode: { command: process.execPath, args: [DIST_CLI, "serve"] } },
@@ -120,7 +122,11 @@ function runClaude(opts, model, prompt, workDir, cfg) {
     "--max-budget-usd", String(opts.maxBudgetUsd),
   ];
   return new Promise((resolve, reject) => {
-    const child = spawn(opts.claudeBin, args, { cwd: workDir, stdio: ["ignore", "pipe", "pipe"] });
+    // On Windows an npm-installed `claude` is a .cmd shim, which only starts through a shell.
+    const win = process.platform === "win32";
+    const child = win
+      ? spawn([opts.claudeBin, ...args].map((a) => `"${a.replace(/"/g, '\\"')}"`).join(" "), { cwd: workDir, stdio: ["ignore", "pipe", "pipe"], shell: true })
+      : spawn(opts.claudeBin, args, { cwd: workDir, stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", (d) => { stdout += d; });
