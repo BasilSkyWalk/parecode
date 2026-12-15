@@ -54,7 +54,7 @@ CI runs `{macOS, Linux, Windows} × Node {20, 22}`. A PR that's green locally on
 ## Commits and PRs
 
 - Branches: `feat|fix|chore|docs/<short>`.
-- **DCO sign-off required** — commit with `git commit -s`. The `DCO` workflow blocks PRs whose non-merge commits are missing a `Signed-off-by:` trailer. See [Developer Certificate of Origin](#developer-certificate-of-origin) below.
+- **DCO sign-off required** — commit with `git commit -s`. The `DCO` workflow blocks PRs whose non-merge commits are missing a `Signed-off-by:` trailer (Dependabot PRs are exempt). See [Developer Certificate of Origin](#developer-certificate-of-origin) below.
 - Conventional commits encouraged (`feat:`, `fix:`, `chore:`, `docs:`).
 - Tool I/O schema changes are **breaking** — they require a major version bump and a `CHANGELOG.md` entry.
 - Tool descriptions in `tools/*.ts` are product surface. Any PR that changes their behavior should re-read them cold and include reviewer attention.

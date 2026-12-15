@@ -1,0 +1,35 @@
+# Dependabot replaces the old weekly `npm audit` workflow.
+#
+# npm: security fixes only. `open-pull-requests-limit: 0` turns off routine
+# version bumps; security update PRs are not affected by that limit and are
+# opened as soon as GitHub publishes an advisory that has a patched version.
+# Needs "Dependabot alerts" and "Dependabot security updates" switched on in
+# Settings > Code security.
+#
+# GitHub Actions: one grouped PR a month to keep workflow actions current.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+    groups:
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 1
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "chore(ci)"
