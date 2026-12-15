@@ -17,6 +17,14 @@ Tool I/O schema breaks bump the major version and require an entry under
 ### Fixed
 ### Security
 
+## [0.10.1] — 2026-12-15
+
+Release pipeline only. No change to the tools, the CLI or their behaviour.
+
+### Security
+- Releases are now published to npm through trusted publishing (OIDC from the `release.yml` GitHub Actions workflow) instead of a long-lived `NPM_TOKEN` secret. The release job runs on Node 24 without a dependency cache.
+- CI and release workflows moved to current major versions of `actions/checkout`, `actions/setup-node` and `actions/github-script` (#9).
+
 ## [0.10.0] — 2026-12-15
 
 Cross-file renames, hooks that work with current Claude Code, patched dependencies, and file access limited to the project folder. No tool I/O schema break: `ParecodeRename` is a new tool and the existing tools keep their inputs and outputs.
