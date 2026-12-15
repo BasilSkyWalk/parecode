@@ -126,7 +126,7 @@ describe("initCommand --with-hook / --remove-hook", () => {
       { matcher: "Grep", hooks: [{ type: "command", command: cmd }] },
       { matcher: "Bash", hooks: [{ type: "command", command: cmd }] },
     ]);
-    const out = stdoutSpy.mock.calls.map((c) => String(c[0])).join("");
+    const out = stdoutSpy.mock.calls.map((c: unknown[]) => String(c[0])).join("");
     expect(out).toMatch(/Upgraded PreToolUse hooks to Grep and Bash/);
   });
 
@@ -137,7 +137,7 @@ describe("initCommand --with-hook / --remove-hook", () => {
 
     const settings = JSON.parse(await fs.readFile(path.join(configDir, "settings.json"), "utf-8"));
     expect(settings.hooks.PreToolUse).toHaveLength(2);
-    const out = stdoutSpy.mock.calls.map((c) => String(c[0])).join("");
+    const out = stdoutSpy.mock.calls.map((c: unknown[]) => String(c[0])).join("");
     expect(out).toMatch(/PreToolUse hooks already present \(Grep, Bash\)/);
   });
 
