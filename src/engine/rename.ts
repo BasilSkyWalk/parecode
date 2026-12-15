@@ -13,6 +13,7 @@ import {
   nonCodeRanges,
 } from "./rename/lexer.js";
 import { TS_JS_EXTENSIONS, applyEdits, loadTypeScript, tsRename } from "./rename/typescript.js";
+import { isOutsideProjectError } from "../infra/projectScope.js";
 
 export interface RenameArgs {
   file: string;
@@ -61,13 +62,15 @@ export class RenameEngine {
   private loadTs: typeof loadTypeScript;
 
   constructor(private host: ToolHost, opts: { root?: string; loadTypeScript?: typeof loadTypeScript } = {}) {
-    this.root = path.resolve(opts.root ?? process.cwd());
+    this.root = path.resolve(opts.root ?? host.projectRoot());
     this.loadTs = opts.loadTypeScript ?? loadTypeScript;
   }
 
   public async rename(args: RenameArgs): Promise<Record<string, unknown>> {
     const invalid = this.validate(args);
     if (invalid) return { status: "error", detail: invalid };
+    const outside = await this.checkInsideProject(args);
+    if (outside) return { status: "error", detail: outside };
 
     const plan = await this.plan(args);
     if ("error" in plan) return { status: "error", detail: plan.error, ...(plan.actual ? { actual: plan.actual } : {}) };
@@ -142,6 +145,22 @@ export class RenameEngine {
     if (badOld && !badOld.includes("reserved")) return `name: ${badOld}`;
     const badNew = invalidIdentifierReason(args.newName, lang.syntax);
     if (badNew) return `newName: ${badNew}`;
+    return null;
+  }
+
+  /**
+   * The anchor file and every `paths` entry must be inside the project:
+   * ripgrep and TypeScript read files on their own, outside the host's checks.
+   */
+  private async checkInsideProject(args: RenameArgs): Promise<string | null> {
+    for (const p of [args.file, ...(args.paths ?? [])]) {
+      try {
+        await this.host.resolveProjectPath(this.abs(p));
+      } catch (e) {
+        if (isOutsideProjectError(e)) return (e as Error).message;
+        throw e;
+      }
+    }
     return null;
   }
 

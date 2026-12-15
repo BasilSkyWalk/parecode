@@ -1,7 +1,8 @@
 import * as path from "node:path";
 import { ToolHost } from "../adapters/base.js";
 import { estimateTokens, estimateSearchEnvelopeTokens, estimateReferenceTokens } from "../stats/estimator.js";
-import { ReturnedWindow, SessionMemory, createSessionMemory, load, persist, recordSpill, markSpillConsumed, recordReturnedWindows } from "./sessionMemory.js";
+import { ReturnedWindow, SessionMemory, createSessionMemory, load, persist, recordSpill, markSpillConsumed, recordReturnedWindows, dataIo } from "./sessionMemory.js";
+import { isOutsideProjectError } from "../infra/projectScope.js";
 import { assessPatterns } from "./patternAssessment.js";
 
 export interface SearchArgs {
@@ -114,13 +115,28 @@ export class SearchEngine {
 
     const patterns = normalizePatterns(args.pattern);
     const ctx = args.contextLines ?? 2;
+    if (!Number.isInteger(ctx) || ctx < 0) {
+      return { status: "error", detail: "contextLines must be a whole number, 0 or more" };
+    }
     const paths = args.paths && args.paths.length > 0 ? args.paths : ["."];
+    for (const p of paths) {
+      try {
+        await this.host.resolveProjectPath(p);
+      } catch (e) {
+        if (isOutsideProjectError(e)) {
+          this.host.log("warn", "search refused a path outside the project", { path: p });
+          return { status: "error", detail: (e as Error).message };
+        }
+        throw e;
+      }
+    }
+    const io = dataIo(this.host);
 
     let updatedMemory;
     const sessionId: string = this.host.sessionId();
     const dir: string = this.host.sessionDataPath();
     try {
-      const memory = await load(this.host, dir, sessionId);
+      const memory = await load(io, dir, sessionId);
       updatedMemory = memory;
       let mutated = false;
       for (const p of paths) {
@@ -130,7 +146,7 @@ export class SearchEngine {
         }
       }
       if (mutated) {
-        await persist(this.host, dir, updatedMemory);
+        await persist(io, dir, updatedMemory);
       }
     } catch (e) {
       this.host.log("warn", "failed to mark spill consumed in search", { error: String(e) });
@@ -297,7 +313,7 @@ export class SearchEngine {
       }
       if (returned.length > 0) {
         updatedMemory = recordReturnedWindows(updatedMemory, returned);
-        await persist(this.host, dir, updatedMemory).catch(() => {});
+        await persist(io, dir, updatedMemory).catch(() => {});
       }
     }
 
@@ -370,10 +386,11 @@ export class SearchEngine {
       ...(errors.length > 0 ? { errors } : {}),
       estimatedTokens,
     });
-    await this.host.writeFile(spillPath, payload);
+    await this.host.writeDataFile(spillPath, payload);
 
-    const memory = await load(this.host, dir, sessionId);
-    await persist(this.host, dir, recordSpill(memory, { path: spillPath, createdAt, consumed: false, fromCallId, patterns, paths }));
+    const io = dataIo(this.host);
+    const memory = await load(io, dir, sessionId);
+    await persist(io, dir, recordSpill(memory, { path: spillPath, createdAt, consumed: false, fromCallId, patterns, paths }));
 
     this.host.log("info", "search result spilled to file", { spillPath, estimatedTokens });
 
@@ -410,10 +427,11 @@ export class SearchEngine {
     ctx: number,
     maxBytesPerFile: number | undefined,
   ): Promise<PatternRunResult> {
-    const rgArgs = ["--json", "-C", ctx.toString(), pattern, ...paths];
+    // -e and -- keep a pattern or path that starts with "-" from being read as a ripgrep flag.
+    const rgArgs = ["--json", "-C", ctx.toString(), "-e", pattern, "--", ...paths];
     this.host.log("info", "Spawning ripgrep", { rgArgs });
 
-    const { stdout, code, stderr } = await this.host.exec(rgPath, rgArgs);
+    const { stdout, code, stderr } = await this.host.exec(rgPath, rgArgs, this.host.projectRoot());
 
     if (code !== 0 && stdout.trim() === "") {
       if (code === 1) return { files: new Map() };

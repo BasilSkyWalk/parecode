@@ -15,7 +15,7 @@ async function write(rel: string, text: string) {
 }
 const read = (rel: string) => fs.readFile(path.join(root, rel), "utf-8");
 
-function engine(host = new CliAdapter()) {
+function engine(host = new CliAdapter({ projectRoot: root })) {
   return new RenameEngine(host, { root });
 }
 
@@ -155,7 +155,7 @@ describe("RenameEngine — TypeScript availability", { timeout: 60000 }, () => {
 
   it("falls back to the text-level rename when the project has no TypeScript", async () => {
     await tsProject();
-    const e = new RenameEngine(new CliAdapter(), { root, loadTypeScript: () => null });
+    const e = new RenameEngine(new CliAdapter({ projectRoot: root }), { root, loadTypeScript: () => null });
     const preview: any = await e.rename({ file: "src/math.ts", line: 2, name: "add", newName: "sum" });
     expect(preview.engine).toBe("lexical");
     expect(preview.engineNote).toMatch(/TypeScript isn't installed/);
@@ -215,7 +215,7 @@ describe("RenameEngine — lexical languages", { timeout: 30000 }, () => {
   it("rolls back already-written files when a later write fails", async () => {
     await write("a.rs", "fn helper() {}\n");
     await write("b.rs", "fn main() { helper(); }\n");
-    const host = new CliAdapter();
+    const host = new CliAdapter({ projectRoot: root });
     const realWrite = host.writeFile.bind(host);
     let calls = 0;
     host.writeFile = async (p: string, c: string) => {

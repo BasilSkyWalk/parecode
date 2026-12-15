@@ -20,8 +20,23 @@ import { runStartupCleanup } from "../stats/retention.js";
 import { updateCommand } from "./update.js";
 import envPaths from "env-paths";
 
-async function serve() {
-  const adapter = new McpAdapter();
+/**
+ * Tools only reach files inside the project root: the working directory the
+ * MCP client started us in, or `--root <dir>`.
+ */
+function applyRootFlag(args: string[]): void {
+  const i = args.indexOf("--root");
+  if (i === -1) return;
+  const dir = args[i + 1];
+  if (!dir || dir.startsWith("--")) {
+    throw new Error("--root needs a folder, e.g. parecode serve --root /path/to/project");
+  }
+  process.chdir(dir);
+}
+
+async function serve(args: string[] = []) {
+  applyRootFlag(args);
+  const adapter = new McpAdapter({ projectRoot: process.cwd() });
   await adapter.initTracker();
 
   void runStartupCleanup(envPaths("parecode").data, (msg, meta) => adapter.log("info", msg, meta));
@@ -78,7 +93,7 @@ async function main() {
 
   switch (cmd) {
     case "serve":
-      await serve();
+      await serve(args.slice(1));
       break;
     case "init":
       await initCommand(args.slice(1));

@@ -22,7 +22,7 @@ describe("MCP Integration E2E", () => {
 
     transport = new StdioClientTransport({
       command: "npx",
-      args: ["tsx", cliPath, "serve"],
+      args: ["tsx", cliPath, "serve", "--root", tmpDirPath],
       env: process.env as Record<string, string>
     });
 
@@ -106,5 +106,26 @@ describe("MCP Integration E2E", () => {
 
     const newContent = await fs.readFile(testFile, "utf-8");
     expect(newContent).toBe("let a = 2;");
+  });
+
+  it("keeps ParecodeExpand inside the --root folder", async () => {
+    const other = await dir({ unsafeCleanup: true });
+    try {
+      const outsideFile = path.join(other.path, "outside.txt");
+      await fs.writeFile(outsideFile, "not for the server\n", "utf-8");
+      const relative = path.relative(tmpDirPath, outsideFile);
+
+      for (const file of [outsideFile, relative]) {
+        const result = await client.callTool({
+          name: "ParecodeExpand",
+          arguments: { file, startLine: 1, endLine: 1 },
+        });
+        const text = (result.content as Array<{ type: string; text: string }>)[0].text;
+        expect(text).not.toContain("not for the server");
+        expect(JSON.parse(text)).toMatchObject({ status: "error", detail: "outside_project" });
+      }
+    } finally {
+      await other.cleanup();
+    }
   });
 });
