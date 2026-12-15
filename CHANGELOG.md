@@ -11,6 +11,7 @@ Tool I/O schema breaks bump the major version and require an entry under
 ## [Unreleased]
 
 ### Added
+- `ParecodeRename`: rename a symbol across files with a preview first (`apply: true` + the preview's `planHash` writes it; all files or none, with rollback on a failed write; a stale plan writes nothing). TS/JS goes through the project's own TypeScript language service, so only real references change and the preview lists type errors the rename would introduce. Python, Go, Rust, Java/Kotlin/Scala, C/C++, C#, Swift, Dart, Ruby, PHP and Lua get a dependency-free text-level rename that skips strings and comments. No new runtime dependency.
 ### Changed
 - The `PreToolUse` redirect hook now targets current Claude Code, where the `Grep` and `Glob` tools are absent by default on macOS, Linux and WSL and searches run as shell `grep`/`rg` through `Bash`. `parecode init` installs two entries (`Grep`, `Bash`) instead of three; re-running `init` (or `parecode update`) rewrites an older install and keeps any non-Parecode hooks. The `SessionStart` directive leads with shell `grep`/`rg` accordingly.
 - The `parecode-explore` agent runs on the `haiku` model alias (the current Haiku release) instead of the pinned `claude-haiku-4-5`, and can also call `ParecodeExpand` to follow up a `locate` sweep.

@@ -6,6 +6,8 @@ import { EditEngine, EditRequest } from "../engine/edit.js";
 import { ParecodeEditToolSpec } from "../tools/edit.js";
 import { ExpandEngine, ExpandArgs } from "../engine/expand.js";
 import { ParecodeExpandToolSpec } from "../tools/expand.js";
+import { RenameEngine, RenameArgs } from "../engine/rename.js";
+import { ParecodeRenameToolSpec } from "../tools/rename.js";
 import { initCommand } from "./init.js";
 import { statsCommand } from "./stats.js";
 import { pruneCommand } from "./prune.js";
@@ -48,6 +50,14 @@ async function serve() {
     async (args: unknown, _extra?: unknown) => {
       const expandArgs = args as ExpandArgs;
       return await expandEngine.expand(expandArgs);
+    }
+  );
+
+  const renameEngine = new RenameEngine(adapter);
+  adapter.registerTool(
+    ParecodeRenameToolSpec,
+    async (args: unknown, _extra?: unknown) => {
+      return await renameEngine.rename(args as RenameArgs);
     }
   );
 

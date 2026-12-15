@@ -61,7 +61,27 @@ Then in any session, the `ParecodeSearch`, `ParecodeExpand`, and `ParecodeEdit` 
   - Omitted line ranges are reported so the agent can widen with `ParecodeExpand` without re-reading the whole file.
 - **`ParecodeExpand`** — widen a known `(file, startLine, endLine)` range with optional `contextBefore` / `contextAfter` padding. Designed as the natural follow-up to a `ParecodeSearch` match. Returns the same `estimatedTokens` shape so the same self-budgeting heuristic applies. Prefer this over a full-file `Read` after locating a line.
 - **`ParecodeEdit`** — batched multi-file edits with whitespace-tolerant fuzzy matching (and an opt-in Unicode-lookalike mode), pre/post `stat` conflict detection, and atomic same-directory rename writes. Cross-file edits run in parallel.
+- **`ParecodeRename`** — rename a symbol everywhere it is used, across files, in one preview call and one apply call. See [Renaming symbols](#renaming-symbols).
 - **`parecode stats`** — local JSONL session log with token-saved estimates. Zero network. Zero telemetry.
+
+---
+
+## Renaming symbols
+
+`ParecodeRename` replaces the "search for every call site, then edit each one" loop with two calls:
+
+1. **Preview.** Pass `file` + `line` of any occurrence (for example a line `ParecodeSearch` returned), the current `name`, and `newName`. Nothing is written. You get every location as a before/after line, a short `planHash`, and warnings.
+2. **Apply.** Call again with the same arguments plus `apply: true` and that `planHash`. If any file changed since the preview, nothing is written and a fresh preview comes back (`status: "stale"`). Pass `exclude: [ids]` to leave specific locations alone. All files are written or none: if a write fails, the files already written are put back.
+
+How well it understands the code depends on the language:
+
+| Files | Engine | What gets renamed |
+|---|---|---|
+| `.ts` `.tsx` `.mts` `.cts` `.js` `.jsx` `.mjs` `.cjs` | **TypeScript language service** (the project's own `typescript` package) | Only the real references to that symbol: imports and re-exports follow, interface methods follow into implementations, a shadowing local with the same name is left alone, and `{ add }` becomes `{ add: sum }` so object shapes don't change. Strings and comments are never touched. The preview type-checks the result (up to 40 files) and lists any new errors under `newErrors`, such as a clash with an existing name. Pointing at a use of an imported name renames the declaration, not just the local import. |
+| Python, Go, Rust, Java / Kotlin / Scala, C / C++, C#, Swift, Dart, Ruby, PHP, Lua | **Text-level** (built in, no dependencies) | Whole identifiers only, in files of the same language family. Strings and comments are skipped and listed under `skippedInStringsOrComments`, but code inside string interpolation (`f"{x}"`, `` `${x}` ``, `"#{x}"`, `"\(x)"`, `"$x"`) is renamed. A *different* symbol that happens to share the name is renamed too, so read the preview and drop those with `exclude`; `possibleClashes` lists places the new name is already used. |
+| Anything else | — | Refused. Mentions of the old name in other languages are listed under `notCovered` so you can check them. |
+
+Parecode does not ship TypeScript (it is about 24 MB). It loads the copy in your project's `node_modules`, the same one `tsc` uses. Note that this runs that package's code inside the Parecode process. If the project has no TypeScript, TS/JS falls back to the text-level engine and the preview's `engineNote` says so; pass `engine: "lexical"` to choose that yourself. Files that mention the name but sit outside the TypeScript project (another `tsconfig`, `.vue` / `.svelte` files) are listed under `notCovered`. Edits are refused if they would land outside the working directory or in `node_modules`.
 
 ---
 
