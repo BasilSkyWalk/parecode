@@ -12,10 +12,17 @@ Tool I/O schema breaks bump the major version and require an entry under
 
 ### Added
 ### Changed
+- The `PreToolUse` redirect hook now targets current Claude Code, where the `Grep` and `Glob` tools are absent by default on macOS, Linux and WSL and searches run as shell `grep`/`rg` through `Bash`. `parecode init` installs two entries (`Grep`, `Bash`) instead of three; re-running `init` (or `parecode update`) rewrites an older install and keeps any non-Parecode hooks. The `SessionStart` directive leads with shell `grep`/`rg` accordingly.
+- The `parecode-explore` agent runs on the `haiku` model alias (the current Haiku release) instead of the pinned `claude-haiku-4-5`, and can also call `ParecodeExpand` to follow up a `locate` sweep.
 ### Deprecated
 ### Removed
+- The `Glob` redirect. `Glob` (and shell `find`) list files by name, which `ParecodeSearch` doesn't replace, so redirecting them only cost a wasted turn. The hook now passes `Glob` through even on installs that still route it there.
 ### Fixed
+- The `parecode-explore` agent's `tools` list named `ParecodeSearch`, which doesn't match the MCP tool's real name (`mcp__parecode__ParecodeSearch`), so current Claude Code could find no tools for it and refuse to start it.
+- The `#no-parecode` escape hatch named in the redirect message now works for the hook too: when the user's latest prompt contains `#no-parecode`, the hook lets `grep`/`rg`/`Grep` through for that turn (it reads the tail of the session transcript to check).
+- Multi-line `Bash` commands with `grep`/`rg` on a later line are now redirected like single-line ones.
 ### Security
+- The `PreToolUse` hook no longer answers `permissionDecision: "allow"` for calls it doesn't redirect. On current Claude Code, `allow` skips the user's permission prompt, so every `Bash` command was being approved without asking. The hook now prints nothing for those calls and Claude Code's normal permission rules decide.
 
 ## [0.9.1] — 2026-06-15
 
