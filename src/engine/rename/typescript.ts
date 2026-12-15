@@ -102,7 +102,7 @@ function resolveProject(
     if (parsed) {
       const names: string[] = parsed.fileNames.map((f: string) => toTsPath(path.resolve(f)));
       if (names.includes(tsFile)) {
-        return { options: parsed.options, fileNames: names, label: path.relative(root, configPath) || configPath };
+        return { options: parsed.options, fileNames: names, label: toTsPath(path.relative(root, configPath) || configPath) };
       }
       for (const ref of parsed.projectReferences ?? []) {
         let refPath: string = ref.path;
@@ -111,7 +111,7 @@ function resolveProject(
         if (!sub) continue;
         const subNames: string[] = sub.fileNames.map((f: string) => toTsPath(path.resolve(f)));
         if (subNames.includes(tsFile)) {
-          return { options: sub.options, fileNames: subNames, label: path.relative(root, refPath) || refPath };
+          return { options: sub.options, fileNames: subNames, label: toTsPath(path.relative(root, path.resolve(refPath)) || refPath) };
         }
       }
     }
