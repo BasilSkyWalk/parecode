@@ -89,6 +89,58 @@ describe("initCommand --with-hook / --remove-hook", () => {
     expect(settings.hooks.SessionStart).toHaveLength(1);
   });
 
+  it("installs PreToolUse redirects for Grep and Bash only (no Glob)", async () => {
+    await initCommand(["--scope", "user", "--no-plugin"]);
+
+    const settings = JSON.parse(await fs.readFile(path.join(configDir, "settings.json"), "utf-8"));
+    const matchers = settings.hooks.PreToolUse.map((e: { matcher: string }) => e.matcher);
+    expect(matchers).toEqual(["Grep", "Bash"]);
+    for (const entry of settings.hooks.PreToolUse) {
+      expect(entry.hooks).toEqual([{ type: "command", command: "npx parecode hook pre-tool-use" }]);
+    }
+  });
+
+  it("upgrades an older Grep/Glob/Bash install by dropping the Glob entry and keeping other hooks", async () => {
+    const settingsPath = path.join(configDir, "settings.json");
+    await fs.mkdir(path.dirname(settingsPath), { recursive: true });
+    const cmd = "npx parecode hook pre-tool-use";
+    await fs.writeFile(
+      settingsPath,
+      JSON.stringify({
+        hooks: {
+          PreToolUse: [
+            { matcher: "Grep", hooks: [{ type: "command", command: cmd }] },
+            { matcher: "Glob", hooks: [{ type: "command", command: cmd }] },
+            { matcher: "Bash", hooks: [{ type: "command", command: cmd }, { type: "command", command: "my-audit.sh" }] },
+          ],
+        },
+      }),
+      "utf-8",
+    );
+
+    await initCommand(["--scope", "user", "--no-plugin"]);
+
+    const settings = JSON.parse(await fs.readFile(settingsPath, "utf-8"));
+    expect(settings.hooks.PreToolUse).toEqual([
+      { matcher: "Bash", hooks: [{ type: "command", command: "my-audit.sh" }] },
+      { matcher: "Grep", hooks: [{ type: "command", command: cmd }] },
+      { matcher: "Bash", hooks: [{ type: "command", command: cmd }] },
+    ]);
+    const out = stdoutSpy.mock.calls.map((c: unknown[]) => String(c[0])).join("");
+    expect(out).toMatch(/Upgraded PreToolUse hooks to Grep and Bash/);
+  });
+
+  it("leaves the current Grep/Bash PreToolUse install alone on repeat", async () => {
+    await initCommand(["--scope", "user", "--no-plugin"]);
+    stdoutSpy.mockClear();
+    await initCommand(["--scope", "user", "--no-plugin"]);
+
+    const settings = JSON.parse(await fs.readFile(path.join(configDir, "settings.json"), "utf-8"));
+    expect(settings.hooks.PreToolUse).toHaveLength(2);
+    const out = stdoutSpy.mock.calls.map((c: unknown[]) => String(c[0])).join("");
+    expect(out).toMatch(/PreToolUse hooks already present \(Grep, Bash\)/);
+  });
+
   it("removes only the Parecode hook entry on --remove-hook", async () => {
     await initCommand(["--scope", "user", "--with-hook"]);
 

@@ -102,7 +102,12 @@ async function installHook(scope: string, useLinked: boolean): Promise<"installe
   return "installed";
 }
 
-const DESIRED_PRE_TOOL_USE_MATCHERS = ["Grep", "Glob", "Bash"];
+// Bash catches shell grep/rg, which is how Claude Code searches on macOS, Linux and
+// WSL (the Grep and Glob tools are absent there by default). Grep covers Windows and
+// sessions that turn the tool back on. Glob is no longer hooked: it lists files by
+// name, which ParecodeSearch doesn't replace. Installs that still carry the old Glob
+// entry are rewritten to this set (reported as "upgraded").
+const DESIRED_PRE_TOOL_USE_MATCHERS = ["Grep", "Bash"];
 
 async function installAggressiveHook(scope: string, useLinked: boolean): Promise<"installed" | "already-present" | "upgraded"> {
   const filepath = resolveSettingsPath(scope);
@@ -285,7 +290,7 @@ export async function initCommand(args: string[]) {
       process.stdout.write(`# Would also install SessionStart hook in ${resolveSettingsPath(scope)} running: ${sessionStartCommandFor(useLinked)}\n`);
     }
     if (withHook && aggressiveHook) {
-      process.stdout.write(`# Would also install PreToolUse hooks (Grep, Glob, Bash — three separate entries) running: ${preToolUseCommandFor(useLinked)}\n`);
+      process.stdout.write(`# Would also install PreToolUse hooks (Grep, Bash — two separate entries) running: ${preToolUseCommandFor(useLinked)}\n`);
     }
     if (withPlugin) {
       process.stdout.write(`# Would ensure Parecode marketplace via: claude plugin marketplace add ${getMarketplaceSource(useLinked)}\n`);
@@ -343,11 +348,11 @@ export async function initCommand(args: string[]) {
     const result = await installAggressiveHook(scope, useLinked);
     const aggSuffix = aggressiveHookExplicitlySet ? "" : " (default as of 0.4.9; pass --no-aggressive-hook to opt out)";
     if (result === "installed") {
-      process.stdout.write(`Installed PreToolUse hooks (Grep, Glob, Bash — three separate entries → ParecodeSearch) at ${resolveSettingsPath(scope)}${aggSuffix}.\n`);
+      process.stdout.write(`Installed PreToolUse hooks (Grep, Bash — two separate entries → ParecodeSearch) at ${resolveSettingsPath(scope)}${aggSuffix}.\n`);
     } else if (result === "upgraded") {
-      process.stdout.write(`Upgraded PreToolUse hooks to three separate entries (Grep, Glob, Bash) at ${resolveSettingsPath(scope)} (Claude Code's matcher doesn't reliably accept regex alternation for tool names).\n`);
+      process.stdout.write(`Upgraded PreToolUse hooks to Grep and Bash at ${resolveSettingsPath(scope)} (the Glob redirect is retired; shell grep/rg via Bash is the search path on current Claude Code).\n`);
     } else {
-      process.stdout.write(`PreToolUse hooks already present (Grep, Glob, Bash) at ${resolveSettingsPath(scope)}.\n`);
+      process.stdout.write(`PreToolUse hooks already present (Grep, Bash) at ${resolveSettingsPath(scope)}.\n`);
     }
   }
 
