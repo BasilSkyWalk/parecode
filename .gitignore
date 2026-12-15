@@ -8,6 +8,8 @@ coverage/
 
 harness/repos/
 harness/session.jsonl
+harness/ab/.cache/
+harness/ab/results/
 
 .env
 .env.*

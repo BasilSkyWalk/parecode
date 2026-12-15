@@ -1,0 +1,32 @@
+[
+  {
+    "id": "ts-nest-getclassscope",
+    "language": "typescript",
+    "repo": "https://github.com/nestjs/nest.git",
+    "commit": "60340ea373ec5a44cfa76b8035d8a00583f4304e",
+    "prompt": "In this repository, change the function `getClassScope` in packages/core/helpers/get-class-scope.ts so it takes a second required parameter `fallback: Scope` and returns `fallback` when the class has no scope metadata. Then update every call site of `getClassScope` under packages/ to pass `Scope.DEFAULT` as the new second argument, importing `Scope` as a value where a file needs it. Do not run builds, tests or installs. When you are done, reply with the list of files you changed.",
+    "check": {
+      "symbol": "getClassScope",
+      "paths": ["packages"],
+      "extensions": [".ts"],
+      "expectedCallSites": 11,
+      "expectedArgs": 2,
+      "definitionPattern": "function getClassScope\\("
+    }
+  },
+  {
+    "id": "cs-unitask-addcontinuation",
+    "language": "csharp",
+    "repo": "https://github.com/Cysharp/UniTask.git",
+    "commit": "a77a1b4a89824fb6df293099de3060daf2a432c1",
+    "prompt": "In this repository, add a third required parameter `bool highPriority` to the method `PlayerLoopHelper.AddContinuation` in src/UniTask/Assets/Plugins/UniTask/Runtime/PlayerLoopHelper.cs (it can be unused for now). Then update every call site of `AddContinuation` under src/ to pass `false` as the new third argument. Do not run builds, tests or installs. When you are done, reply with the list of files you changed.",
+    "check": {
+      "symbol": "AddContinuation",
+      "paths": ["src"],
+      "extensions": [".cs"],
+      "expectedCallSites": 11,
+      "expectedArgs": 3,
+      "definitionPattern": "static void AddContinuation\\("
+    }
+  }
+]
